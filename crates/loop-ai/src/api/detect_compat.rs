@@ -27,7 +27,6 @@ pub fn detect_compat(base_url: &str) -> OpenAICompletionsCompat {
             max_tokens_field: Some(MaxTokensField::MaxTokens),
             requires_tool_result_name: Some(false),
             requires_assistant_after_tool_result: Some(false),
-            requires_thinking_as_text: Some(false),
             thinking_format: Some(ThinkingFormat::Openai),
             session_affinity_format: None,
         };
@@ -43,7 +42,6 @@ pub fn detect_compat(base_url: &str) -> OpenAICompletionsCompat {
             max_tokens_field: Some(MaxTokensField::MaxCompletionTokens),
             requires_tool_result_name: Some(false),
             requires_assistant_after_tool_result: Some(false),
-            requires_thinking_as_text: Some(false),
             thinking_format: Some(ThinkingFormat::Openai),
             session_affinity_format: None,
         };
@@ -72,7 +70,6 @@ pub fn detect_compat(base_url: &str) -> OpenAICompletionsCompat {
         }),
         requires_tool_result_name: Some(false),
         requires_assistant_after_tool_result: Some(false),
-        requires_thinking_as_text: Some(false),
         thinking_format: Some(thinking_format),
         session_affinity_format: None,
     }
@@ -118,10 +115,6 @@ pub fn resolve_compat(
         requires_assistant_after_tool_result: o
             .requires_assistant_after_tool_result
             .or(detected.requires_assistant_after_tool_result)
-            .unwrap_or(false),
-        requires_thinking_as_text: o
-            .requires_thinking_as_text
-            .or(detected.requires_thinking_as_text)
             .unwrap_or(false),
         thinking_format: o
             .thinking_format

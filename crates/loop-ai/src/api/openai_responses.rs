@@ -406,6 +406,9 @@ fn build_payload(
     if let Some(temperature) = options.temperature {
         payload["temperature"] = json!(temperature);
     }
+    if let Some(top_p) = options.top_p {
+        payload["top_p"] = json!(top_p);
+    }
     if let Some(tools) = context.tools.as_ref().filter(|t| !t.is_empty()) {
         payload["tools"] = tools
             .iter()

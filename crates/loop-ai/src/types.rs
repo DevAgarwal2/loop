@@ -621,9 +621,6 @@ pub struct OpenAICompletionsCompat {
     /// Whether a user message after tool results needs an assistant in between.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub requires_assistant_after_tool_result: Option<bool>,
-    /// Whether thinking must be sent as delimited text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub requires_thinking_as_text: Option<bool>,
     /// Thinking / reasoning parameter format.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thinking_format: Option<ThinkingFormat>,
@@ -651,8 +648,6 @@ pub struct ResolvedOpenAICompletionsCompat {
     pub requires_tool_result_name: bool,
     /// Assistant required after tool result.
     pub requires_assistant_after_tool_result: bool,
-    /// Thinking as text.
-    pub requires_thinking_as_text: bool,
     /// Thinking format.
     pub thinking_format: ThinkingFormat,
     /// Session affinity format.
@@ -783,6 +778,10 @@ pub struct StreamOptions {
     pub timeouts: TimeoutPolicy,
     /// Sampling temperature.
     pub temperature: Option<f64>,
+    /// Nucleus sampling (`top_p`).
+    pub top_p: Option<f64>,
+    /// Top-k sampling.
+    pub top_k: Option<u32>,
     /// Max output tokens.
     pub max_tokens: Option<u32>,
     /// Cancellation token (maps to abort).

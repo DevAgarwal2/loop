@@ -354,6 +354,12 @@ fn build_payload(
     if let Some(temperature) = options.temperature {
         config.insert("temperature".into(), json!(temperature));
     }
+    if let Some(top_p) = options.top_p {
+        config.insert("topP".into(), json!(top_p));
+    }
+    if let Some(top_k) = options.top_k {
+        config.insert("topK".into(), json!(top_k));
+    }
     if let (true, Some((level, budgets))) = (model.reasoning, thinking) {
         config.insert(
             "thinkingConfig".into(),

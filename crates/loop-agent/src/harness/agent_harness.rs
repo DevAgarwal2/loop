@@ -525,6 +525,19 @@ impl AgentHarness {
         *self.thinking_level.write().await = level;
     }
 
+    /// Set sampling parameters for model requests.
+    pub async fn set_sampling(
+        &self,
+        temperature: Option<f64>,
+        top_p: Option<f64>,
+        top_k: Option<u32>,
+    ) {
+        let mut opts = self.stream_options.write().await;
+        opts.base.temperature = temperature;
+        opts.base.top_p = top_p;
+        opts.base.top_k = top_k;
+    }
+
     /// Set native streaming deadline settings.
     pub async fn set_timeouts(
         &self,

@@ -623,10 +623,12 @@ fn thinking_text(partial: &AssistantMessage, idx: usize) -> String {
 }
 
 fn extract_reasoning_delta(delta: &Value) -> Option<String> {
-    if let Some(s) = delta.get("reasoning_content").and_then(|v| v.as_str()) {
+    // `reasoning` is the current name (vLLM and others); `reasoning_content` is the
+    // older one, still read for servers that have not renamed it.
+    if let Some(s) = delta.get("reasoning").and_then(|v| v.as_str()) {
         return Some(s.to_string());
     }
-    if let Some(s) = delta.get("reasoning").and_then(|v| v.as_str()) {
+    if let Some(s) = delta.get("reasoning_content").and_then(|v| v.as_str()) {
         return Some(s.to_string());
     }
     if let Some(obj) = delta.get("reasoning").and_then(|v| v.as_object()) {
@@ -754,6 +756,12 @@ fn build_payload(
 
     if let Some(temp) = options.temperature {
         payload["temperature"] = json!(temp);
+    }
+    if let Some(top_p) = options.top_p {
+        payload["top_p"] = json!(top_p);
+    }
+    if let Some(top_k) = options.top_k {
+        payload["top_k"] = json!(top_k);
     }
 
     if let Some(max) = options.max_tokens {
@@ -964,17 +972,14 @@ fn convert_message(
         }
         Message::Assistant(a) => {
             let mut text_parts = String::new();
+            let mut reasoning_parts = String::new();
             let mut tool_calls = Vec::new();
             for block in &a.content {
                 match block {
                     AssistantContent::Text(t) => text_parts.push_str(&t.text),
-                    AssistantContent::Thinking(t) => {
-                        if compat.requires_thinking_as_text {
-                            text_parts
-                                .push_str(&format!("<thinking>\n{}\n</thinking>\n", t.thinking));
-                        }
-                        // else: omit thinking on replay unless same-model signatures retained upstream
-                    }
+                    // Thinking goes out as `reasoning`; any think tags are
+                    // added by the server's chat template, never by this client.
+                    AssistantContent::Thinking(t) => reasoning_parts.push_str(&t.thinking),
                     AssistantContent::ToolCall(tc) => {
                         tool_calls.push(json!({
                             "id": tc.id,
@@ -991,6 +996,9 @@ fn convert_message(
                 "role": "assistant",
                 "content": if text_parts.is_empty() { Value::Null } else { json!(text_parts) },
             });
+            if !reasoning_parts.is_empty() {
+                out["reasoning"] = json!(reasoning_parts);
+            }
             if !tool_calls.is_empty() {
                 out["tool_calls"] = Value::Array(tool_calls);
             }
@@ -1015,6 +1023,71 @@ fn convert_message(
                 out["name"] = json!(t.tool_name);
             }
             Ok(Some(out))
+        }
+    }
+}
+
+#[cfg(test)]
+mod replay_tests {
+    use super::*;
+    use crate::types::{ThinkingContent, Usage, API_OPENAI_COMPLETIONS};
+
+    fn compat(url: &str) -> ResolvedOpenAICompletionsCompat {
+        resolve_compat(url, None)
+    }
+
+    fn assistant(blocks: Vec<AssistantContent>) -> Message {
+        Message::Assistant(AssistantMessage {
+            content: blocks,
+            api: API_OPENAI_COMPLETIONS.into(),
+            provider: "soket".into(),
+            model: "eka".into(),
+            response_model: None,
+            response_id: None,
+            usage: Usage::empty(),
+            stop_reason: StopReason::Stop,
+            error_message: None,
+            raw_stop_reason: None,
+            timestamp: 0,
+        })
+    }
+
+    fn thinking(text: &str) -> AssistantContent {
+        AssistantContent::Thinking(ThinkingContent {
+            thinking: text.into(),
+            thinking_signature: None,
+            redacted: None,
+        })
+    }
+
+    #[test]
+    fn thinking_goes_to_reasoning_not_content() {
+        let msg = assistant(vec![
+            thinking("plan the answer"),
+            AssistantContent::Text(TextContent {
+                text: "Hello".into(),
+                text_signature: None,
+            }),
+        ]);
+        let out = convert_message(&msg, &compat("https://api.soket.ai/v1"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(out["content"], "Hello");
+        assert_eq!(out["reasoning"], "plan the answer");
+        assert!(!out.to_string().contains("<thinking>"));
+    }
+
+    #[test]
+    fn every_endpoint_replays_thinking_without_tags() {
+        let msg = assistant(vec![thinking("plan")]);
+        for url in [
+            "https://example.com/v1",
+            "https://api.openai.com/v1",
+            "http://localhost:8000/v1",
+        ] {
+            let out = convert_message(&msg, &compat(url)).unwrap().unwrap();
+            assert_eq!(out["reasoning"], "plan", "{url}");
+            assert!(!out.to_string().contains("<thinking>"), "{url}");
         }
     }
 }

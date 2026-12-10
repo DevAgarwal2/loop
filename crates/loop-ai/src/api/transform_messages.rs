@@ -2,7 +2,7 @@
 
 use crate::types::{
     AssistantContent, AssistantMessage, Message, Model, StopReason, TextContent, ToolResultContent,
-    ToolResultMessage, UserContent, UserMessageContent,
+    ToolResultMessage, UserContent, UserMessageContent, API_OPENAI_COMPLETIONS,
 };
 
 const NON_VISION_USER_IMAGE_PLACEHOLDER: &str = "(image omitted: model does not support images)";
@@ -67,8 +67,13 @@ pub fn transform_messages(messages: &[Message], model: &Model) -> Vec<Message> {
                 for block in a.content.into_iter() {
                     match block {
                         AssistantContent::Thinking(t) => {
-                            if is_same_model {
-                                new_content.push(AssistantContent::Thinking(t));
+                            if is_same_model || model.api == API_OPENAI_COMPLETIONS {
+                                // OpenAI-compatible targets take thinking as `reasoning_content`
+                                // (the server's chat template adds any tags), so it can stay a
+                                // Thinking block. Redacted or empty thinking has nothing to send.
+                                if t.redacted != Some(true) && !t.thinking.trim().is_empty() {
+                                    new_content.push(AssistantContent::Thinking(t));
+                                }
                             } else if t.redacted == Some(true) || t.thinking.trim().is_empty() {
                                 // drop
                             } else {
@@ -253,7 +258,7 @@ mod tests {
     }
 
     #[test]
-    fn strips_thinking_across_models() {
+    fn keeps_thinking_across_models_for_openai_targets() {
         let source = model("a", "p1");
         let target = model("b", "p2");
         let messages = vec![Message::Assistant(AssistantMessage {
@@ -285,8 +290,8 @@ mod tests {
             Message::Assistant(a) => {
                 assert_eq!(a.content.len(), 2);
                 match &a.content[0] {
-                    AssistantContent::Text(t) => assert!(t.text.contains("secret")),
-                    _ => panic!("expected text"),
+                    AssistantContent::Thinking(t) => assert_eq!(t.thinking, "secret"),
+                    _ => panic!("expected thinking kept for an OpenAI-compatible target"),
                 }
             }
             _ => panic!("expected assistant"),

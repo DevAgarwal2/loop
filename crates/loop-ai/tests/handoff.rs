@@ -30,7 +30,7 @@ fn model(id: &str, provider: &str, images: bool) -> Model {
 }
 
 #[test]
-fn strips_thinking_across_models() {
+fn keeps_thinking_across_models_for_openai_targets() {
     let source = model("a", "p1", false);
     let target = model("b", "p2", false);
     let messages = vec![Message::Assistant(AssistantMessage {
@@ -62,11 +62,10 @@ fn strips_thinking_across_models() {
         panic!("expected assistant");
     };
     assert_eq!(a.content.len(), 2);
-    let AssistantContent::Text(t) = &a.content[0] else {
-        panic!("expected thinking downgraded to text");
+    let AssistantContent::Thinking(t) = &a.content[0] else {
+        panic!("expected thinking kept for an OpenAI-compatible target");
     };
-    assert!(t.text.contains("secret"));
-    assert!(t.text.contains("<thinking>"));
+    assert!(t.thinking.contains("secret"));
 }
 
 #[test]

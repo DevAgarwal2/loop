@@ -125,6 +125,15 @@ pub struct Settings {
     /// Default thinking level (`off`, `low`, …).
     #[serde(default = "default_thinking")]
     pub default_thinking_level: String,
+    /// Sampling temperature for model requests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature: Option<f64>,
+    /// Nucleus sampling (`top_p`) for model requests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_p: Option<f64>,
+    /// Top-k sampling for model requests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_k: Option<u32>,
     /// Theme name.
     #[serde(default = "default_theme")]
     pub theme: String,
@@ -318,6 +327,9 @@ impl Default for Settings {
             default_provider: None,
             default_model: None,
             default_thinking_level: default_thinking(),
+            temperature: None,
+            top_p: None,
+            top_k: None,
             theme: default_theme(),
             compaction: CompactionSettingsJson::default(),
             enabled_models: Vec::new(),
@@ -446,6 +458,15 @@ fn project_overlay(mut base: Settings, project: Settings) -> Settings {
         base.default_model = Some(model);
     }
     base.default_thinking_level = project.default_thinking_level;
+    if project.temperature.is_some() {
+        base.temperature = project.temperature;
+    }
+    if project.top_p.is_some() {
+        base.top_p = project.top_p;
+    }
+    if project.top_k.is_some() {
+        base.top_k = project.top_k;
+    }
     base.theme = project.theme;
     base.compaction = project.compaction;
     if !project.enabled_models.is_empty() {

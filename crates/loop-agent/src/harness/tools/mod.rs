@@ -43,6 +43,14 @@ pub(crate) fn arg_str(args: &serde_json::Value, key: &str) -> Result<String, Str
         .ok_or_else(|| format!("missing string field `{key}`"))
 }
 
+/// Like `arg_str`, but for filesystem paths: models sometimes emit stray
+/// leading/trailing whitespace (e.g. `"   /agent/work/..."`), which makes the
+/// OS lookup fail with NotFound. Only use this for path arguments; content
+/// arguments such as `oldText`/`newText` may legitimately start with spaces.
+pub(crate) fn arg_path(args: &serde_json::Value, key: &str) -> Result<String, String> {
+    arg_str(args, key).map(|s| s.trim().to_string())
+}
+
 /// Create a read tool bound to `env`.
 pub fn create_read_tool(env: Arc<dyn ExecutionEnv>) -> AgentTool {
     AgentTool::simple(
@@ -59,7 +67,7 @@ pub fn create_read_tool(env: Arc<dyn ExecutionEnv>) -> AgentTool {
         move |_id, args, _cancel, _on_update| {
             let env = Arc::clone(&env);
             async move {
-                let path = arg_str(&args, "path")?;
+                let path = arg_path(&args, "path")?;
                 let abs = env
                     .absolute_path(Path::new(&path))
                     .map_err(|e| e.to_string())?;
@@ -125,7 +133,7 @@ pub fn create_write_tool(env: Arc<dyn ExecutionEnv>) -> AgentTool {
         move |_id, args, _cancel, _on_update| {
             let env = Arc::clone(&env);
             async move {
-                let path = arg_str(&args, "path")?;
+                let path = arg_path(&args, "path")?;
                 let content = arg_str(&args, "content")?;
                 let abs = env
                     .absolute_path(Path::new(&path))
@@ -187,7 +195,7 @@ pub fn create_edit_tool(env: Arc<dyn ExecutionEnv>) -> AgentTool {
         move |_id, args, _cancel, _on_update| {
             let env = Arc::clone(&env);
             async move {
-                let path = arg_str(&args, "path")?;
+                let path = arg_path(&args, "path")?;
                 let old_text = args
                     .get("oldText")
                     .and_then(|v| v.as_str())
@@ -566,5 +574,13 @@ mod bash_limit_tests {
         assert!(started.elapsed() < std::time::Duration::from_secs(4));
         assert!(err.contains("pass timeoutMs (at most 120000)"), "{err}");
         assert!(tool.parameters["properties"]["timeoutMs"].is_object());
+    }
+
+    #[test]
+    fn arg_path_trims_model_whitespace_but_arg_str_does_not() {
+        let args = json!({"path": "   /agent/work/index.html\n"});
+        assert_eq!(arg_path(&args, "path").unwrap(), "/agent/work/index.html");
+        assert_eq!(arg_str(&args, "path").unwrap(), "   /agent/work/index.html\n");
+        assert!(arg_path(&json!({}), "path").is_err());
     }
 }

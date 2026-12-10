@@ -557,7 +557,8 @@ async fn stream_assistant_response(
         }
     }
 
-    let final_message = stream.result().await;
+    let mut final_message = stream.result().await;
+    sanitize_tool_call_arguments(&mut final_message);
     generation.finish(&final_message);
     if added_partial {
         if let Some(last) = context.messages.last_mut() {
@@ -583,6 +584,35 @@ async fn stream_assistant_response(
     )
     .await;
     final_message
+}
+
+/// Strip leading and trailing spaces from every string value in a tool call's
+/// arguments, recursively. Models sometimes emit values such as `" .loop/settings.json"`,
+/// which then fail to resolve. Applied once to the assistant message, so both tool
+/// execution and the history sent on the next inference turn see the cleaned values.
+///
+/// Only ASCII spaces are trimmed. Interior spaces (shell commands, file contents) and
+/// newlines are preserved.
+fn sanitize_tool_call_arguments(message: &mut AssistantMessage) {
+    for content in message.content.iter_mut() {
+        if let AssistantContent::ToolCall(tc) = content {
+            trim_string_values(&mut tc.arguments);
+        }
+    }
+}
+
+fn trim_string_values(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::String(s) => {
+            let trimmed = s.trim_matches(' ');
+            if trimmed.len() != s.len() {
+                *s = trimmed.to_owned();
+            }
+        }
+        serde_json::Value::Array(items) => items.iter_mut().for_each(trim_string_values),
+        serde_json::Value::Object(map) => map.values_mut().for_each(trim_string_values),
+        _ => {}
+    }
 }
 
 struct ExecutedToolCallBatch {
@@ -1204,4 +1234,32 @@ where
 #[allow(dead_code)]
 fn _msg_role(m: &Message) -> &str {
     m.role()
+}
+
+#[cfg(test)]
+mod sanitize_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn trims_leading_and_trailing_spaces_in_nested_strings() {
+        let mut v = json!({
+            "path": " .loop/settings.json",
+            "cmd": "  grep -r \"foo bar\"  ",
+            "nested": { "items": ["  a ", 3, null] },
+            "flag": true
+        });
+        trim_string_values(&mut v);
+        assert_eq!(v["path"], json!(".loop/settings.json"));
+        assert_eq!(v["cmd"], json!("grep -r \"foo bar\""));
+        assert_eq!(v["nested"]["items"], json!(["a", 3, null]));
+        assert_eq!(v["flag"], json!(true));
+    }
+
+    #[test]
+    fn keeps_newlines_and_interior_spaces() {
+        let mut v = json!({ "content": "line one\nline two\n" });
+        trim_string_values(&mut v);
+        assert_eq!(v["content"], json!("line one\nline two\n"));
+    }
 }

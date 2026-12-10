@@ -528,6 +528,9 @@ impl SessionFactory {
         harness
             .set_thinking_level(parse_thinking(&settings.default_thinking_level))
             .await;
+        harness
+            .set_sampling(settings.temperature, settings.top_p, settings.top_k)
+            .await;
         harness.set_bash_limits(bash_limits);
         harness
             .set_response_header_timeout_ms(settings.response_header_timeout_ms)

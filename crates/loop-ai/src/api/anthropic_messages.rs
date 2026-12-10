@@ -428,6 +428,12 @@ fn build_payload(
         }
     }
     payload["max_tokens"] = json!(max_tokens);
+    if let Some(temperature) = options.temperature {
+        payload["temperature"] = json!(temperature);
+    }
+    if let Some(top_p) = options.top_p {
+        payload["top_p"] = json!(top_p);
+    }
 
     let cache = cache_control(options.cache_retention.unwrap_or_default());
     let mut breakpoints = 0;

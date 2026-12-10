@@ -149,6 +149,10 @@ struct ModelParameters {
     #[serde(skip_serializing_if = "Option::is_none")]
     temperature: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    top_p: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    top_k: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     max_tokens: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reasoning: Option<loop_ai::ThinkingLevel>,
@@ -168,6 +172,8 @@ impl GenerationObserver {
             &model.provider,
             &ModelParameters {
                 temperature: options.base.temperature,
+                top_p: options.base.top_p,
+                top_k: options.base.top_k,
                 max_tokens: options.base.max_tokens,
                 reasoning: options.reasoning,
             },

@@ -143,6 +143,8 @@ pub(crate) async fn send_request(
     payload: &Value,
     options: &StreamOptions,
 ) -> Result<reqwest::Response, StreamFail> {
+    // TEMP DEBUG: dump the exact request URL and body. Remove before merging.
+    tracing::info!(target: "loop_ai::payload", %url, payload = %payload, "provider request");
     let started = options
         .generation_started_at
         .unwrap_or_else(tokio::time::Instant::now);
